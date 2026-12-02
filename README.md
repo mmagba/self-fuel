@@ -1,36 +1,55 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Self Fuel
+
+**Self Fuel** is a personal vault of motivation built with Next.js (App Router), Tailwind CSS v4, and Supabase. Save inspiring quotes, images, and videos, tag them by mood or context, and surface them with a weighted feed where items you like appear more frequently.
+
+## Features
+
+- **Weighted Motivation Deck** — Like (`→`) to surface items more often, Dislike (`←`) to see them less, or Skip (`Space`) without changing the score. Uses bounded scores (`1–100`), median initial scoring, and a recent-history window so cards don't repeat back-to-back.
+- **Quotes, Images & Videos** — Add quotes with optional author attribution, paste image URLs or upload images directly from your device, and embed YouTube links (`watch`, `shorts`, `youtu.be`, `m.`, `music.`, `live`) via `youtube-nocookie.com` with live previews.
+- **Tags, Search & Organization** — Filter the deck by mood/tag, search across content/authors/tags, filter by type, sort by date or score, click any item to view it immediately, edit items in place, and undo accidental deletions.
+- **Local-First + Cloud Sync** — Use immediately in local browser storage without signing up, or sign in with Supabase to sync across devices—with one-click migration of local items into your account plus JSON export/import backups.
+- **Accessible Light & Dark Mode** — Full light/dark theming with zero-flash preference persistence and accessible modal dialogs.
 
 ## Getting Started
 
-First, run the development server:
+1. **Install dependencies**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+   ```bash
+   npm install
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. **Configure environment variables** *(optional — the app works in Local Mode without Supabase)*
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+   Copy `.env.example` to `.env.local` and fill in your Supabase project credentials:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+   ```bash
+   cp .env.example .env.local
+   ```
 
-## Learn More
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-public-anon-key
+   ```
 
-To learn more about Next.js, take a look at the following resources:
+3. **Set up the Supabase database & storage**
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   Run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It creates/upgrades the `items` table (`id`, `user_id`, `type`, `content`, `author`, `tags`, `score`, `created_at`), enables Row Level Security (RLS) policies, and configures the optional `motivation-images` Storage bucket for direct image uploads.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   > **Note:** In Supabase **Authentication → URL Configuration**, add `http://localhost:3000/reset-password` (and your production `/reset-password` URL) to **Redirect URLs** so password reset links work seamlessly.
 
-## Deploy on Vercel
+4. **Run the development server**
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   ```bash
+   npm run dev
+   ```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   Open [http://localhost:3000](http://localhost:3000).
+
+## Scripts
+
+- `npm run dev` — Start the Next.js development server
+- `npm run build` — Build for production
+- `npm run start` — Start the production server
+- `npm run lint` — Run ESLint
+- `npm test` — Run unit tests with Vitest
+- `npm run test:watch` — Run Vitest in watch mode

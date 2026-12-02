@@ -1,129 +1,218 @@
-"use client"
+'use client';
 
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabaseClient';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { isSupabaseConfigured, supabase } from '../../lib/supabaseClient';
+import { useAuth } from '../../components/AuthProvider';
 
 const SignUpPage: React.FC = () => {
-    const router = useRouter();
-    const [email, setEmail] = useState('');
-    const [password, setPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const { userId } = useAuth();
 
-    // Redirect to home if already signed in
-    useEffect(() => {
-        const checkSession = async () => {
-            const { data } = await supabase.auth.getSession();
-            if (data.session) {
-                router.replace('/');
-            }
-        };
-        checkSession();
+  const emailId = useId();
+  const passwordId = useId();
+  const confirmId = useId();
 
-        const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-            if (session) {
-                router.replace('/');
-            }
-        });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
 
-        return () => {
-            sub.subscription.unsubscribe();
-        };
-    }, [router]);
+  useEffect(() => {
+    if (userId) {
+      router.replace('/');
+    }
+  }, [userId, router]);
 
-    const signUp = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setError(null);
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
 
-        if (password !== confirmPassword) {
-            setError('Passwords do not match.');
-            return;
-        }
+    if (!isSupabaseConfigured) {
+      setError('Sign up is unavailable because Supabase environment variables are not configured.');
+      return;
+    }
 
-        if (password.length < 6) {
-            setError('Password must be at least 6 characters.');
-            return;
-        }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
 
-        setLoading(true);
-        try {
-            const { error } = await supabase.auth.signUp({ email, password });
-            if (error) {
-                setError(error.message);
-            } else {
-                alert('Check your email to confirm your account.');
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
 
-    return (
-        <div className="min-h-screen bg-zinc-100 font-sans p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center">
-            <div className="w-full max-w-md">
-                <div className="text-center mb-8">
-                    <h1 className="text-4xl sm:text-5xl font-extrabold text-zinc-900">Self Fuel</h1>
-                    <p className="text-zinc-500 mt-2">Your vault of motivation.</p>
-                </div>
+    setLoading(true);
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/`,
+        },
+      });
 
-                <div className="bg-white rounded-lg shadow-sm border border-zinc-200 p-8">
-                    <h2 className="text-xl font-bold text-zinc-900 mb-1 text-center">Create an account</h2>
-                    <p className="text-zinc-500 text-sm text-center mb-6">
-                        Sign up to start building your motivation vault.
-                    </p>
+      if (signUpError) {
+        setError(signUpError.message);
+      } else if (data.session) {
+        router.replace('/');
+      } else if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError('An account with this email already exists. Try signing in instead.');
+      } else {
+        setConfirmationSent(true);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create your account right now.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-                    <form onSubmit={signUp} className="flex flex-col gap-4">
-                        <input
-                            type="email"
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="Email"
-                            className="px-3 py-2 rounded-md border border-zinc-300 text-sm"
-                        />
-                        <input
-                            type="password"
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Password"
-                            className="px-3 py-2 rounded-md border border-zinc-300 text-sm"
-                        />
-                        <input
-                            type="password"
-                            required
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            placeholder="Confirm password"
-                            className="px-3 py-2 rounded-md border border-zinc-300 text-sm"
-                        />
+  const inputClass =
+    'w-full px-3.5 py-2.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 text-sm focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-300 focus:outline-none';
 
-                        {error && (
-                            <p className="text-red-600 text-sm font-medium">{error}</p>
-                        )}
-
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="px-4 py-2 text-sm bg-zinc-900 text-white rounded-md cursor-pointer disabled:opacity-50 font-medium"
-                        >
-                            {loading ? 'Signing up…' : 'Sign Up'}
-                        </button>
-                    </form>
-
-                    <p className="mt-4 text-center text-zinc-500 text-sm">
-                        Already have an account?{' '}
-                        <Link href="/sign-in" className="text-zinc-800 underline hover:text-zinc-600 transition-colors duration-200">
-                            Sign in
-                        </Link>
-                    </p>
-                </div>
-            </div>
+  return (
+    <div className="min-h-screen p-4 sm:p-6 lg:p-8 flex flex-col items-center justify-center">
+      <div className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <Link href="/" className="inline-block">
+            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+              Self Fuel
+            </h1>
+          </Link>
+          <p className="text-zinc-500 dark:text-zinc-400 mt-2 text-sm">
+            Your vault of motivation.
+          </p>
         </div>
-    );
+
+        <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-200 dark:border-zinc-800 p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 mb-1 text-center">
+            Create an account
+          </h2>
+          <p className="text-zinc-500 dark:text-zinc-400 text-sm text-center mb-6">
+            Sign up to sync your motivation vault across devices.
+          </p>
+
+          {confirmationSent ? (
+            <div className="text-center space-y-4">
+              <p
+                role="status"
+                className="text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg px-4 py-3 text-sm font-medium"
+              >
+                Account created! Check your email inbox to confirm your address before signing in.
+              </p>
+              <Link
+                href="/sign-in"
+                className="inline-block text-sm font-medium text-zinc-900 dark:text-zinc-100 underline hover:opacity-80"
+              >
+                Go to Sign In
+              </Link>
+            </div>
+          ) : (
+            <>
+              <form onSubmit={handleSignUp} className="flex flex-col gap-4">
+                <div>
+                  <label
+                    htmlFor={emailId}
+                    className="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1.5"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id={emailId}
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={passwordId}
+                    className="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1.5"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id={passwordId}
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={confirmId}
+                    className="block text-xs font-medium text-zinc-600 dark:text-zinc-300 mb-1.5"
+                  >
+                    Confirm password
+                  </label>
+                  <input
+                    id={confirmId}
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter password"
+                    className={inputClass}
+                  />
+                </div>
+
+                {error && (
+                  <p
+                    role="alert"
+                    className="text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2 text-sm font-medium"
+                  >
+                    {error}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-4 py-2.5 text-sm bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-300 rounded-lg cursor-pointer disabled:opacity-50 font-semibold transition-colors"
+                >
+                  {loading ? 'Signing up…' : 'Sign Up'}
+                </button>
+              </form>
+
+              <p className="mt-5 text-center text-zinc-500 dark:text-zinc-400 text-sm">
+                Already have an account?{' '}
+                <Link
+                  href="/sign-in"
+                  className="text-zinc-900 dark:text-zinc-100 font-medium underline hover:opacity-80 transition-opacity"
+                >
+                  Sign in
+                </Link>
+              </p>
+            </>
+          )}
+        </div>
+
+        <p className="mt-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+          <Link href="/" className="hover:text-zinc-800 dark:hover:text-zinc-200 underline">
+            ← Continue using local mode without an account
+          </Link>
+        </p>
+      </div>
+    </div>
+  );
 };
 
 export default SignUpPage;
